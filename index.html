@@ -49,9 +49,7 @@ function hint(s){if(notified!==s){notified=s;$("hint").textContent=s}}
 function unlock(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;try{ac??=new A();if(ac.state!=="running")ac.resume().catch(()=>{})}catch{}}
 function beep(f,len=.1,volume=.045,type="triangle"){if(!sound||!ac||ac.state!=="running")return;let o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.value=f;a.gain.setValueAtTime(volume,n);a.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(a);a.connect(ac.destination);o.start(n);o.stop(n+len)}
 // Original monophonic PC-speaker-style title loop. No audio assets or autoplay.
-const titleScore=[[57,3],[62,2],[63,1],[66,3],[65,1],[63,2],[62,4],[0,2],
- [57,2],[60,2],[62,2],[65,2],[67,3],[65,1],[62,4],[0,2],
- [69,2],[67,2],[66,2],[63,3],[65,1],[63,2],[62,3],[58,1],[57,4],[0,4]];
+const titleScore=[[50,8],[0,2],[57,5],[0,1],[58,3],[61,3],[62,7],[0,3],[62,2],[62,2],[65,2],[64,2],[62,3],[61,3],[58,2],[57,7],[0,4],[55,3],[58,3],[62,5],[0,2],[60,2],[62,2],[67,5],[65,3],[62,6],[0,4],[58,2],[61,2],[62,2],[67,4],[69,6],[0,2],[67,2],[65,2],[62,3],[61,2],[62,8],[0,4],[57,4],[58,2],[61,3],[62,9],[0,7]];
 let titleMix=null,titleTimer=null,titleGeneration=0;
 const titleButton=$("titleMusic");
 function stopTitleMusic(){
@@ -66,7 +64,7 @@ async function playTitleMusic(){
  if(attempt!==titleGeneration||scene!=="title"||titleMix)return;
  const mix=ac.createGain();mix.gain.value=.085;mix.connect(ac.destination);titleMix=mix;
  titleButton.textContent="Stop title music";titleButton.setAttribute("aria-pressed","true");
- let n=0,at=ac.currentTime+.035;const beat=.14;
+ let n=0,at=ac.currentTime+.035;const beat=.152;
  function fill(){
    if(at<ac.currentTime)at=ac.currentTime+.025;
    while(at<ac.currentTime+.24){
