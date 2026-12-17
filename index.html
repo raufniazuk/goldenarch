@@ -47,7 +47,7 @@ const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Ma
 function text(s,x,y,size=8,c="#c9b58b",align="left"){g.fillStyle=c;g.font="bold "+size+"px monospace";g.textAlign=align;g.fillText(s,Math.round(x),Math.round(y))}
 function hint(s){if(notified!==s){notified=s;$("hint").textContent=s}}
 function unlock(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;try{ac??=new A();if(ac.state!=="running")ac.resume().catch(()=>{})}catch{}}
-function beep(f,len=.1,volume=.045,type="triangle"){if(!sound||!ac||ac.state!=="running")return;let o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.value=f;a.gain.setValueAtTime(volume,n);a.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(a);a.connect(ac.destination);o.start(n);o.stop(n+len)}
+function beep(f,len=.1,volume=.045,type="triangle",delay=0){if(!sound||!ac||ac.state!=="running")return;let o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime+delay;o.type=type;o.frequency.value=f;a.gain.setValueAtTime(volume,n);a.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(a);a.connect(ac.destination);o.start(n);o.stop(n+len)}
 // Original monophonic PC-speaker-style title loop. No audio assets or autoplay.
 const titleScore=[[50,8],[0,2],[57,5],[0,1],[58,3],[61,3],[62,7],[0,3],[62,2],[62,2],[65,2],[64,2],[62,3],[61,3],[58,2],[57,7],[0,4],[55,3],[58,3],[62,5],[0,2],[60,2],[62,2],[67,5],[65,3],[62,6],[0,4],[58,2],[61,2],[62,2],[67,4],[69,6],[0,2],[67,2],[65,2],[62,3],[61,2],[62,8],[0,4],[57,4],[58,2],[61,3],[62,9],[0,7]];
 let titleMix=null,titleTimer=null,titleGeneration=0;
@@ -80,16 +80,29 @@ async function playTitleMusic(){
 }
 titleButton.onclick=playTitleMusic;
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&titleMix)stopTitleMusic()});
-function player(){p={x:spawn,y:F,vx:0,vy:0,ground:true,face:1,t:0};crouched=false;cam=Math.max(0,Math.min(END-W,p.x-110))}
+function player(){p={x:spawn,y:F,vx:0,vy:0,ground:true,face:1,t:0,fallSound:false};crouched=false;cam=Math.max(0,Math.min(END-W,p.x-110))}
 function start(){stopTitleMusic();elapsed=0;spawn=44;deaths=0;key=false;scene="play";player();$("cover").hidden=true;hint("Reach the bronze key. Hold a direction while jumping.")}
-function die(){deaths++;player();beep(85,.22);hint(key?"Key kept. Try the last jump again.":"Try again. Watch the spikes' rhythm.")}
+function spikeLament(){[[392,.00,.11],[349,.13,.11],[294,.26,.16],[277,.46,.13],[220,.63,.32]].forEach(([f,at,len])=>beep(f,len,.039,"square",at))}
+function fallCry(){
+ if(!sound||!ac||ac.state!=="running")return;
+ const at=ac.currentTime, o=ac.createOscillator(), wobble=ac.createOscillator(), bend=ac.createGain(), voice=ac.createBiquadFilter(), volume=ac.createGain();
+ o.type="sawtooth";o.frequency.setValueAtTime(590,at);o.frequency.exponentialRampToValueAtTime(770,at+.063);o.frequency.exponentialRampToValueAtTime(220,at+.34);
+ wobble.type="triangle";wobble.frequency.value=19;bend.gain.value=24;wobble.connect(bend);bend.connect(o.frequency);
+ voice.type="bandpass";voice.Q.value=1.5;voice.frequency.setValueAtTime(1350,at);voice.frequency.exponentialRampToValueAtTime(730,at+.34);
+ volume.gain.setValueAtTime(.001,at);volume.gain.linearRampToValueAtTime(.15,at+.034);volume.gain.exponentialRampToValueAtTime(.001,at+.35);
+ o.connect(voice);voice.connect(volume);volume.connect(ac.destination);
+ o.onended=()=>{o.disconnect();wobble.disconnect();bend.disconnect();voice.disconnect();volume.disconnect()};
+ wobble.start(at);o.start(at);wobble.stop(at+.36);o.stop(at+.36);
+}
+function die(cause){deaths++;player();if(cause==="spikes")spikeLament();else beep(85,.22);hint(key?"Key kept. Try the last jump again.":"Try again. Watch the spikes' rhythm.")}
 function jump(){if(scene==="play"&&p.ground&&!keys.crouch){p.vy=-226;p.ground=false;beep(205,.10)}}
 function sim(dt){if(scene!=="play")return;elapsed+=dt;let side=(keys.right?1:0)-(keys.left?1:0);if(side)p.face=side;crouched=!!keys.crouch&&p.ground;let target=side*(crouched?42:116);p.vx=side?p.vx+(target-p.vx)*Math.min(1,dt*14):0;p.x=Math.max(14,Math.min(1212,p.x+p.vx*dt));let py=p.y;p.vy+=525*dt;p.y+=p.vy*dt;p.ground=false;
  for(const [l,r,y] of floors.concat(ledges)){if(p.vy>=0&&py<=y&&p.y>=y&&p.x+5>l&&p.x-5<r){p.y=y;p.vy=0;p.ground=true;break}}
  p.t+=Math.abs(p.vx)*dt/11;
  if(!key&&Math.abs(p.x-767)<15&&Math.abs(p.y-161)<19){key=true;spawn=763;beep(440);hint("Bronze key found. Head east to the gate.")}
- for(const t of traps){if(trap(t)>.78&&Math.abs(p.y-F)<9&&p.x+5>t.x&&p.x-5<t.x+t.w){die();return}}
- if(p.y>H+14){die();return}
+ for(const t of traps){if(trap(t)>.78&&Math.abs(p.y-F)<9&&p.x+5>t.x&&p.x-5<t.x+t.w){die("spikes");return}}
+ if(p.y>F+9&&p.vy>0&&!p.fallSound){p.fallSound=true;fallCry()}
+ if(p.y>H+14){die("gap");return}
  if(p.x>1155){if(key){scene="win";beep(523,.3);hint("Level I complete. Press restart to play again.")}else hint("The gate is locked. The bronze key is on the high ledge.")}
  cam+=(Math.max(0,Math.min(END-W,p.x-118))-cam)*Math.min(1,dt*8);
  $("readout").textContent="LEVEL I  ·  "+(key?"KEY ✓":"FIND KEY");
