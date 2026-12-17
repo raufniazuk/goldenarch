@@ -42,7 +42,7 @@ const floors=[[0,181,198],[218,399,198],[437,599,198],[640,809,198],[846,1009,19
 const ledges=[[261,329,161],[722,801,161]];
 const traps=[{x:294,w:28,t:.6},{x:531,w:29,t:1.9},{x:848,w:28,t:.1},{x:953,w:27,t:1.3}];
 const hoops=[70, 186, 299, 412, 525, 638, 751, 864, 977, 1090];
-const keys={}, fingers=new Map();let scene="title", p,elapsed=0,key=false,cam=0,spawn=44,ac=null,sound=true,clock=0,notified="",deaths=0,crouched=false;
+const keys={}, fingers=new Map(), keyboard=new Map();let scene="title", p,elapsed=0,key=false,cam=0,spawn=44,ac=null,sound=true,clock=0,notified="",deaths=0,crouched=false;
 const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
 function text(s,x,y,size=8,c="#c9b58b",align="left"){g.fillStyle=c;g.font="bold "+size+"px monospace";g.textAlign=align;g.fillText(s,Math.round(x),Math.round(y))}
 function hint(s){if(notified!==s){notified=s;$("hint").textContent=s}}
@@ -84,7 +84,7 @@ function player(){p={x:spawn,y:F,vx:0,vy:0,ground:true,face:1,t:0};crouched=fals
 function start(){stopTitleMusic();elapsed=0;spawn=44;deaths=0;key=false;scene="play";player();$("cover").hidden=true;hint("Reach the bronze key. Hold a direction while jumping.")}
 function die(){deaths++;player();beep(85,.22);hint(key?"Key kept. Try the last jump again.":"Try again. Watch the spikes' rhythm.")}
 function jump(){if(scene==="play"&&p.ground&&!keys.crouch){p.vy=-226;p.ground=false;beep(205,.10)}}
-function sim(dt){if(scene!=="play")return;elapsed+=dt;let side=(keys.right?1:0)-(keys.left?1:0);if(side)p.face=side;crouched=!!keys.crouch&&p.ground;let target=side*(crouched?42:116);p.vx+=(target-p.vx)*Math.min(1,dt*(side?14:24));p.x=Math.max(14,Math.min(1212,p.x+p.vx*dt));let py=p.y;p.vy+=525*dt;p.y+=p.vy*dt;p.ground=false;
+function sim(dt){if(scene!=="play")return;elapsed+=dt;let side=(keys.right?1:0)-(keys.left?1:0);if(side)p.face=side;crouched=!!keys.crouch&&p.ground;let target=side*(crouched?42:116);p.vx=side?p.vx+(target-p.vx)*Math.min(1,dt*14):0;p.x=Math.max(14,Math.min(1212,p.x+p.vx*dt));let py=p.y;p.vy+=525*dt;p.y+=p.vy*dt;p.ground=false;
  for(const [l,r,y] of floors.concat(ledges)){if(p.vy>=0&&py<=y&&p.y>=y&&p.x+5>l&&p.x-5<r){p.y=y;p.vy=0;p.ground=true;break}}
  p.t+=Math.abs(p.vx)*dt/11;
  if(!key&&Math.abs(p.x-767)<15&&Math.abs(p.y-161)<19){key=true;spawn=763;beep(440);hint("Bronze key found. Head east to the gate.")}
@@ -121,16 +121,42 @@ function hero(){let x=Math.round(p.x-cam),y=Math.round(p.y),stride=(p.ground?Mat
  g.restore();
 }
 function press(k){if(!keys[k]&&k==="jump"){if(scene==="title")start();jump()}keys[k]=true}
-function release(k){keys[k]=false}const map={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",ArrowDown:"crouch",KeyS:"crouch",Space:"jump",ArrowUp:"jump",KeyW:"jump"};
-window.addEventListener("keydown",e=>{let k=map[e.code];if(k&&!["BUTTON"].includes(e.target.tagName)){e.preventDefault();if(!e.repeat){unlock();press(k)}}});
-window.addEventListener("keyup",e=>{if(map[e.code])release(map[e.code])});
-window.addEventListener("blur",()=>{Object.keys(keys).forEach(release);fingers.clear();document.querySelectorAll(".held").forEach(b=>b.classList.remove("held"))});
-document.querySelectorAll("[data-k]").forEach(b=>{const k=b.dataset.k;
- b.addEventListener("pointerdown",e=>{if(e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);fingers.set(e.pointerId,k);b.classList.add("held");if(scene==="title"&&k!=="jump")return;press(k)});
- const up=e=>{if(!fingers.delete(e.pointerId))return;if(![...fingers.values()].includes(k)){b.classList.remove("held");release(k)}};
- b.addEventListener("pointerup",e=>{unlock();up(e)});b.addEventListener("pointercancel",up);b.addEventListener("lostpointercapture",up);
- b.addEventListener("click",e=>{if(e.detail===0&&k==="jump"){unlock();press(k);release(k)}})
-});
-$("play").onclick=()=>{unlock();start();$("play").blur()};$("reset").onclick=()=>{unlock();start();$("reset").blur()};
+function release(k){keys[k]=false}
+const map={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",ArrowDown:"crouch",KeyS:"crouch",Space:"jump",ArrowUp:"jump",KeyW:"jump"};
+const padButtons=[...document.querySelectorAll("[data-k]")];
+function syncKey(k){
+ const held=[...keyboard.values()].includes(k)||[...fingers.values()].some(f=>f.k===k);
+ if(held){if(scene!=="title"||k==="jump")press(k)}else release(k);
+ for(const b of padButtons)if(b.dataset.k===k)b.classList.toggle("held",[...fingers.values()].some(f=>f.b===b));
+}
+function hold(id,b){if(!fingers.has(id)){fingers.set(id,{b,k:b.dataset.k});syncKey(b.dataset.k)}}
+function drop(id){const f=fingers.get(id);if(!f)return;fingers.delete(id);syncKey(f.k)}
+function clearControls(){fingers.clear();keyboard.clear();Object.keys(keys).forEach(release);for(const b of padButtons)b.classList.remove("held");if(p)p.vx=0}
+window.addEventListener("keydown",e=>{const k=map[e.code];if(!k||(e.target.tagName==="BUTTON"&&e.code==="Space"))return;e.preventDefault();if(!e.repeat){unlock();keyboard.set(e.code,k);syncKey(k)}});
+window.addEventListener("keyup",e=>{const k=keyboard.get(e.code);if(k){keyboard.delete(e.code);syncKey(k)}});
+window.addEventListener("blur",clearControls);
+window.addEventListener("pagehide",clearControls);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)clearControls()});
+// Use native touch IDs on phones, independent of pointer capture. Track the
+// remaining fingers globally so lifting Jump does not release a held arrow.
+const nativeTouch="ontouchstart" in window;
+function endTouches(e){
+ const live=new Set(Array.from(e.touches||[],t=>"t"+t.identifier));
+ for(const id of fingers.keys())if(id.startsWith("t")&&!live.has(id))drop(id)
+}
+window.addEventListener("touchend",endTouches,{capture:true,passive:true});
+window.addEventListener("touchcancel",endTouches,{capture:true,passive:true});
+window.addEventListener("pointerup",e=>drop("p"+e.pointerId),true);
+window.addEventListener("pointercancel",e=>drop("p"+e.pointerId),true);
+window.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&e.buttons===0)drop("p"+e.pointerId)},true);
+for(const b of padButtons){
+ b.addEventListener("touchstart",e=>{if(!nativeTouch)return;e.preventDefault();for(const t of e.changedTouches)hold("t"+t.identifier,b)},{passive:false});
+ b.addEventListener("pointerdown",e=>{if(e.button!==0||(nativeTouch&&e.pointerType==="touch"))return;
+   e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}hold("p"+e.pointerId,b)
+ });
+ b.addEventListener("lostpointercapture",e=>drop("p"+e.pointerId));
+ b.addEventListener("click",e=>{if(e.detail===0&&b.dataset.k==="jump"){unlock();jump()}});
+}
+$("play").onclick=()=>{unlock();start();$("play").blur()};$("reset").onclick=()=>{unlock();clearControls();start();$("reset").blur()};
 player();let last=0;function frame(t){const d=last?Math.min(.045,(t-last)/1000):0;last=t;for(let i=0;i<3;i++)sim(d/3);draw(t);requestAnimationFrame(frame)}requestAnimationFrame(frame);
 </script></body></html>
