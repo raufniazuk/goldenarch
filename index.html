@@ -14,7 +14,30 @@
 <div class="pad" aria-label="Touch controls"><button data-k="left" aria-label="Move left"><b>←</b></button><button data-k="right" aria-label="Move right"><b>→</b></button><span></span><button data-k="jump">JUMP</button><button data-k="crouch">DUCK</button></div></main>
 <script>"use strict";
 const $=id=>document.getElementById(id),cv=$("screen"),g=cv.getContext("2d");g.imageSmoothingEnabled=false;
-const W=384,H=240,END=1210, F=198, portrait=new Image();portrait.src="data:image/png;base64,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";
+const W=384,H=240,END=1210,F=198;
+// Right-facing 18px pixel portrait. Mirrored with the body for left-facing movement.
+const profile=[
+'...........hhh....',
+'..........hwwh....',
+'.........hwwh.....',
+'.........hwh......',
+'....ooooogwo......',
+'...ovvvvgrooo.....',
+'..ovvvvvgvvvoo....',
+'.ovvvvvgglllvoo...',
+'.ovvlllggvvvvoo...',
+'.ovlllggvvvooo....',
+'..ovggvvvvobbo....',
+'...ooooooobbbo....',
+'....osssosbeoo....',
+'....osmsosbbsbo...',
+'.....ossoobbbbbo..',
+'.....oosobbdooo...',
+'.....obboodoo.....',
+'.....oooodddo.....',
+'......ooddoo......',
+'.......oooo.......'
+], pal={h:'#967e58',w:'#d9c398',o:'#29232b',v:'#554160',l:'#786087',g:'#b09154',r:'#975758',s:'#a37255',m:'#c3946f',b:'#d0a17a',e:'#352628',d:'#47312f'};
 const floors=[[0,181,198],[218,399,198],[437,599,198],[640,809,198],[846,1009,198],[1052,1245,198]];
 const ledges=[[261,329,161],[722,801,161]];
 const traps=[{x:294,w:28,t:.6},{x:531,w:29,t:1.9},{x:848,w:28,t:.1},{x:953,w:27,t:1.3}];
@@ -62,7 +85,7 @@ function hero(){let x=Math.round(p.x-cam),y=Math.round(p.y),stride=(p.ground?Mat
  g.save();g.translate(x,y);g.scale(f,1);
  rect(-6,-21+z,12,13,"#44415a");rect(-5,-18+z,10,7,"#575068");rect(-7,-12+z,14,3,"#ac8e59");rect(4,-18+z,4,6,"#777483");rect(7,-14+z,3,4,"#b99373");
  rect(-5,-9+z/2,4,8-z/2,"#a69b85");rect(1,-9+z/2,4,8-z/2,"#c0b299");rect(-5-stride*5,-3,6,3,"#6b5743");rect(1+stride*5,-3,6,3,"#826b4a");
- if(portrait.complete&&portrait.naturalWidth)g.drawImage(portrait,-8,-36+z,16,19);else{rect(-7,-32+z,14,8,"#69607a");rect(-5,-25+z,10,6,"#b38b6e");rect(-4,-20+z,9,3,"#322b32")}
+ for(let row=0;row<profile.length;row++){const line=profile[row];for(let col=0;col<line.length;col++){const color=pal[line[col]];if(color)rect(col-8,row-37+z,1,1,color)}}
  g.restore();
 }
 function press(k){if(!keys[k]&&k==="jump"){if(scene==="title")start();jump()}keys[k]=true}
